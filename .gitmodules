@@ -1,0 +1,3 @@
+[submodule "thirdparty/generic_test_framework"]
+	path = thirdparty/generic_test_framework
+	url = git@github.com:FlorianFrank/generic_test_framework.git
