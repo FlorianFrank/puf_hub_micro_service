@@ -10,7 +10,7 @@ STOPPED_STATE = 'STOPPED'
 
 
 class TestScheduler:
-    def __init__(self, test_queue: TestQueue):
+    def __init__(self, test_queue: TestQueue, logger):
         """
         Initialize TestScheduler with a given TestQueue.
 
@@ -19,6 +19,7 @@ class TestScheduler:
         self._test_queue = test_queue
         self._thread = None
         self._running = False
+        self._logger = logger
 
     def get_test_queue(self) -> TestQueue:
         """
@@ -34,9 +35,9 @@ class TestScheduler:
         """
         while self._running:
             identifier, state, iteration = self._test_queue.get_test_state()
-            logging.info(f'Retrieve state of running test (id: {identifier}, state: {state}, iteration: {iteration})')
+            self._logger.info(f'Retrieve state of running test (id: {identifier}, state: {state}, iteration: {iteration})')
             if STOPPED_STATE in state:
-                logging.info('Schedule new test')
+                self._logger.info('Schedule new test')
                 self._test_queue.schedule_new_test()
             time.sleep(SCHEDULER_TIME_INTERVAL_IN_S)
 
@@ -46,7 +47,7 @@ class TestScheduler:
         return
         """
         self._running = True
-        logging.info('Start Scheduler thread')
+        self._logger.info('Start Scheduler thread')
         self._thread = threading.Thread(target=self._scheduler_thread_function)
         self._thread.start()
 
@@ -57,4 +58,4 @@ class TestScheduler:
         self._running = False
         if self._thread:
             self._thread.join()
-            logging.info('Scheduler thread stopped')
+            self._logger.info('Scheduler thread stopped')
