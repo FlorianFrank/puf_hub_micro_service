@@ -6,11 +6,14 @@ class Topic(IntEnum):
     SCHEDULE_TEST = 1
     GET_TEST_STATUS = 2
     RETRIEVE_TEST_RESULTS = 3
+    TEST_STATUS = 4
 
 
-TOPIC_DICT = ['get_devices', 'schedule_test', 'get_test_status', 'retrieve_test_results']
+def get_topic_str(topic_identifier: Topic) -> str:
+    """
+    Get the string representation of a Topic.
 
-
-def get_topic_str(topic_identifier: Topic):
-    return TOPIC_DICT[topic_identifier]
-
+    :param topic_identifier: Topic enum value.
+    :return: String representation of the Topic.
+    """
+    return topic_identifier.name.lower()
