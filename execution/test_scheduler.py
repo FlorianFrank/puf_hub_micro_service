@@ -1,0 +1,60 @@
+import threading
+import time
+
+from Logging import logging
+from error_msg import ErrorMsg
+from model.testqueue import TestQueue
+
+SCHEDULER_TIME_INTERVAL_IN_S = 5
+STOPPED_STATE = 'STOPPED'
+
+
+class TestScheduler:
+    def __init__(self, test_queue: TestQueue):
+        """
+        Initialize TestScheduler with a given TestQueue.
+
+        :param test_queue: TestQueue instance.
+        """
+        self._test_queue = test_queue
+        self._thread = None
+        self._running = False
+
+    def get_test_queue(self) -> TestQueue:
+        """
+        Get the associated TestQueue.
+
+        :return: TestQueue instance.
+        """
+        return self._test_queue
+
+    def _scheduler_thread_function(self):
+        """
+        Function to be executed by the scheduler thread.
+        """
+        while self._running:
+            identifier, state, iteration = self._test_queue.get_test_state()
+            logging.info(f'Retrieve state of running test (id: {identifier}, state: {state}, iteration: {iteration}')
+            if STOPPED_STATE in state:
+                logging.info('Schedule new test')
+                self._test_queue.schedule_new_test()
+            time.sleep(SCHEDULER_TIME_INTERVAL_IN_S)
+
+    def run_test_scheduler(self):
+        """
+        Start the scheduler thread.
+        return
+        """
+        self._running = True
+        logging.info('Start Scheduler thread')
+        self._thread = threading.Thread(target=self._scheduler_thread_function)
+        self._thread.start()
+
+    def stop_scheduler(self):
+        """
+        Stop the scheduler thread.
+        """
+        self._running = False
+        if self._thread:
+            self._thread.join()
+            logging.info('Scheduler thread stopped')
