@@ -2,7 +2,7 @@ import threading
 import time
 
 from Logging import logging
-from error_msg import ErrorMsg
+from generic.error_msg import ErrorMsg
 from model.testqueue import TestQueue
 
 SCHEDULER_TIME_INTERVAL_IN_S = 5
@@ -34,7 +34,7 @@ class TestScheduler:
         """
         while self._running:
             identifier, state, iteration = self._test_queue.get_test_state()
-            logging.info(f'Retrieve state of running test (id: {identifier}, state: {state}, iteration: {iteration}')
+            logging.info(f'Retrieve state of running test (id: {identifier}, state: {state}, iteration: {iteration})')
             if STOPPED_STATE in state:
                 logging.info('Schedule new test')
                 self._test_queue.schedule_new_test()
