@@ -1,4 +1,7 @@
-from tests.test_collection import TestCollection
+import logging
+from typing import Optional
+
+from model.tests.test_collection import TestCollection, TestCollectionStatus
 
 
 class TestQueue:
@@ -9,41 +12,19 @@ class TestQueue:
         Parameters:
         - logger: Logger object for logging messages.
         """
-        self._running_test = None
-        self._test_queue_waiting = []
-        self._test_queue_done = []
-        self._iteration_per_id = []
-        self._logger = logger
+        self._running_test: Optional[TestCollection] = None
+        self._test_queue_waiting: Optional[list[TestCollection]] = []
+        self._test_queue_done: Optional[list[TestCollection]] = []
+        self._logger: logging.Logger = logger
 
-    def add_tests(self, identifier: int, test: TestCollection, iteration: int):
+    def add_test_collection(self, collection: TestCollection):
         """
         Add tests to the waiting queue.
 
         Parameters:
-        - identifier: Unique identifier for the test.
         - test: TestCollection object representing the test.
-        - iteration: Number of iterations for the test.
         """
-        self._test_queue_waiting.append((identifier, test, iteration))
-
-    def set_iteration_per_id(self, identifier: int, iterations: int):
-        """
-        Set the number of iterations for a specific test collection.
-
-        Parameters:
-        - identifier: Unique identifier for the test.
-        - iterations: Number of iterations for the test.
-        """
-        self._iteration_per_id.append([identifier, iterations])
-
-    def get_iteration_per_id(self):
-        """
-        Get the list of test collection identifiers and their corresponding iterations.
-
-        Returns:
-        - List of test identifiers and their iterations.
-        """
-        return self._iteration_per_id
+        self._test_queue_waiting.append(collection)
 
     def schedule_new_test(self) -> bool:
         """
@@ -52,37 +33,43 @@ class TestQueue:
         Returns:
         - True if a new test is scheduled, False otherwise.
         """
-        state = ''
-        if self._running_test is not None:
-            _, state, _ = self.get_test_state()
 
-        if len(self._test_queue_waiting) == 0:
-            if self._running_test and 'STOPPED' in state:
+        if not self._running_test and len(self._test_queue_waiting) == 0:
+            return False
+
+        if not self._running_test and len(self._test_queue_waiting) > 0:
+            self._logger.info('Schedule first test collection')
+            self._running_test = self._test_queue_waiting.pop()
+        elif len(self._test_queue_waiting) > 0 and self._running_test:
+            self._logger.info('Test collection ')
+            self._test_queue_done.append(self._running_test)
+            self._running_test = self._test_queue_waiting.pop()
+        elif len(self._test_queue_waiting) == 0 and self._running_test:
+            self._logger.info('No tests in waiting queue')
+            if self._running_test.get_collection_status() == TestCollectionStatus.COLLECTION_FINISHED:
                 self._test_queue_done.append(self._running_test)
                 self._running_test = None
-            return False
-        self._logger.info('Call schedule_new_test')
+                return True
 
-        if self._running_test is None or 'STOPPED' in state:
-            if self._running_test:
-                self._test_queue_done.append(self._running_test)
-            self._running_test = self._test_queue_waiting.pop()
-            self._running_test[1].start_test()
+        if self._running_test.get_collection_status() == TestCollectionStatus.ITERATION_FINISHED:
+            self._logger.info(f'Execute test of iteration {self._running_test.get_current_iteration()}')
+            self._running_test.run_next()
+
+        if self._running_test.get_collection_status() == TestCollectionStatus.TEST_IDLE:
+            self._logger.info(f'Start new collection with ID {self._running_test.get_identifier()}')
+            self._running_test.run_next()
+
             return True
         else:
             return False
 
-    def get_test_state(self) -> tuple[int, str, int]:
-        """
-        Get the state of the currently running test.
-
-        Returns:
-        - Tuple containing test identifier, status, and iteration.
-        """
-        if not self._running_test:
-            return -1, 'STOPPED', 0
-        return self._running_test[0], str(self._running_test[1].get_test_status()).split('.')[1], self._running_test[
-            1].get_iteration()
+    def get_test_state(self) -> tuple[int, TestCollectionStatus, int]:
+        if not self._running_test and len(self._test_queue_waiting) == 0:
+            return -1, TestCollectionStatus.NONE, 0
+        if self._running_test:
+            return self._running_test.get_identifier(), self._running_test.get_collection_status(), \
+                   self._running_test.get_current_iteration()
+        return -1, TestCollectionStatus.TEST_IDLE, 0
 
     def get_waiting_test_ids(self) -> list[{int, str, int}]:
         """
@@ -91,8 +78,11 @@ class TestQueue:
         Returns:
         - List of dictionaries containing test identifiers, status, and iteration.
         """
-        return [{'id': i[0], 'status': str(i[1].get_test_status()).split('.')[1], 'iteration': i[1].get_iteration()} for
-                i in self._test_queue_waiting]
+        return [
+            {'id': test_collection_instance.get_identifier(),
+             'status': str(test_collection_instance.get_status_of_current_test().name),
+             'iteration': test_collection_instance.get_current_iteration()} for
+            test_collection_instance in self._test_queue_waiting]
 
     def get_finished_test_ids(self) -> list[{int, str, int}]:
         """
@@ -101,5 +91,8 @@ class TestQueue:
         Returns:
         - List of dictionaries containing test identifiers, status, and iteration.
         """
-        return [{'id': i[0], 'status': str(i[1].get_test_status()).split('.')[1], 'iteration': i[1].get_iteration()} for
-                i in self._test_queue_done]
+        return [
+            {'id': test_collection_instance.get_identifier(),
+             'status': str(test_collection_instance.get_status_of_current_test().name),
+             'iteration': test_collection_instance.get_current_iteration()} for
+            test_collection_instance in self._test_queue_done]

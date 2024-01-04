@@ -1,12 +1,10 @@
 import threading
 import time
 
-from Logging import logging
-from generic.error_msg import ErrorMsg
-from model.testqueue import TestQueue
+from model.tests.test_queue import TestQueue
+from model.tests.test_collection import TestCollectionStatus
 
 SCHEDULER_TIME_INTERVAL_IN_S = 5
-STOPPED_STATE = 'STOPPED'
 
 
 class TestScheduler:
@@ -35,8 +33,10 @@ class TestScheduler:
         """
         while self._running:
             identifier, state, iteration = self._test_queue.get_test_state()
-            self._logger.info(f'Retrieve state of running test (id: {identifier}, state: {state}, iteration: {iteration})')
-            if STOPPED_STATE in state:
+            self._logger.info(
+                f'Retrieve state of running test (id: {identifier}, state: {state}, iteration: {iteration})')
+            if state == TestCollectionStatus.ITERATION_FINISHED or state == TestCollectionStatus.TEST_IDLE \
+                    or state == TestCollectionStatus.COLLECTION_FINISHED:
                 self._logger.info('Schedule new test')
                 self._test_queue.schedule_new_test()
             time.sleep(SCHEDULER_TIME_INTERVAL_IN_S)
