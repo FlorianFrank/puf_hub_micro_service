@@ -1,8 +1,7 @@
 import asyncio
-import sys
 
-from app_config import DISCOVERY_PORT
-from commandline_handler import print_start_dialog, print_network_card_selection
+from commandline_handler import print_start_dialog, print_network_card_selection, print_app_config
+from config_handler import load_app_config
 from controller.device_discovery import DeviceDiscovery
 from controller.test_scheduler import TestScheduler
 from controller.utils import get_network_info
@@ -10,39 +9,51 @@ from interfaces.nats.nats_interface import NATSInterface
 from logging_handler import logger
 from model.devices.device_definitions import *
 from model.devices.device_list import DeviceList
-from model.devices.device_template import DeviceTemplate
+from model.devices.device_template import DeviceTemplate, input_str_to_device_type, input_str_to_protocol
 from model.tests.test_queue import TestQueue
 from streaming_service import StreamingService
 
-sys.path.append("/Pfad/zum/Verzeichnis/mit/py_instrument_control_lib")
 
-
-async def main(event_loop):
-    print_start_dialog()
-    network_card = print_network_card_selection()
-
-    ip, netmask, network = get_network_info(network_card)
-
-
-    d = DeviceTemplate(name='NANOSEC MicroService',
-                       idn='NANOSEC MicroService',
-                       type=DeviceType.NANOSEC_CONTAINER,
-                       protocol=DeviceProtocol.TCP_IP,
-                       port=ip,
+def create_device_template(app_config: dict, ip_address) -> DeviceList:
+    d = DeviceTemplate(name=app_config['executor_name'],
+                       idn=app_config['executor_type'],
+                       type=input_str_to_device_type(app_config['executor_type']),
+                       protocol=input_str_to_protocol(app_config['protocol']),
+                       port=ip_address,
                        status=DeviceStatus.ONLINE)
 
     device_list = DeviceList()
     device_list.add(d)
+    return device_list
 
-    device_discovery = DeviceDiscovery(logger)
-    device_discovery.start_device_discovery(network_config=(ip, netmask, network), port=DISCOVERY_PORT, device_list=device_list)
+
+async def main(event_loop):
+    # Load configuration json
+    app_config = load_app_config()
+
+    # Command line dialog dialog.
+    print_start_dialog()
+    print_app_config(app_config)
+    network_card = print_network_card_selection()
+
+    # Get network properties of selected network card
+    ip, netmask, network = get_network_info(network_card)
+
+    device_list = create_device_template(app_config, ip)
+
+    if app_config['enable_device_discovery'] == 'true':
+        device_discovery = DeviceDiscovery(logger)
+        device_discovery.start_device_discovery(network_config=(ip, netmask, network),
+                                                port=app_config['discovery_port'], device_list=device_list)
 
     test_queue = TestQueue(logger)
     scheduler = TestScheduler(test_queue, logger)
     a = NATSInterface(scheduler, device_list, event_loop, logger)
-    await a.initialize(params=[d.port, d.name])
+    container_device = device_list.get_first_element()
+    await a.initialize(params=[container_device.port, container_device.name])
 
-    StreamingService(logger=logger, nats_interface=a).start_streaming_thread()
+    if app_config['enable_live_streaming'] == 'true':
+        StreamingService(logger=logger, nats_interface=a).start_streaming_thread()
 
 
 #    device_discovery.stop_device_discovery()

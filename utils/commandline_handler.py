@@ -1,5 +1,3 @@
-import sys
-
 import psutil
 
 
@@ -14,8 +12,7 @@ def print_network_card_selection() -> str:
     Prints a list of available network interfaces currently connected, allowing the user to select one to bind
     this microservice.
     """
-    addrs = psutil.net_if_addrs()
-    network_card_list = list(addrs.keys())
+    network_card_list = list(psutil.net_if_addrs().keys())
 
     print("Select a network card to bind the micro-service:")
     for idx, card in enumerate(network_card_list):
@@ -32,3 +29,10 @@ def print_network_card_selection() -> str:
         except ValueError:
             print(f"Invalid input! Please insert numbers between 0 and {len(network_card_list) - 1}")
 
+
+def print_app_config(app_config: dict) -> None:
+    print("\n**********************************")
+    print("**Load app config**:")
+    for key, value in app_config.items():
+        print(f"{key}: {value}")
+    print("**********************************\n")
