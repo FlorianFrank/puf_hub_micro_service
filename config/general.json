@@ -1,0 +1,10 @@
+{
+  "executor_name":  "NANOSEC MicroService",
+  "executor_type": "NANOSEC_CONTAINER",
+  "protocol": "TCP_IP",
+
+  "enable_device_discovery": "true",
+  "discovery_port": 5025,
+
+   "enable_live_streaming": "true"
+}
