@@ -10,21 +10,19 @@ from controller.utils import get_network_info, generate_ip_list
 DEFAULT_TIMEOUT_IN_S = 2
 IDENTIFICATION_MSG = b'*IDN?\n'
 RET_BUFFER_SIZE = 256
-DISCOVERY_INTERVAL = 20
 
 
 class DeviceDiscovery:
-    def __init__(self, logger):
+    def __init__(self, logger, discovery_interval: int):
         self._running = False
         self._main_thread = None
         self._logger = logger
+        self._discovery_interval = discovery_interval
 
-    def _device_discovery_thread_function(self, interface: str, port: int, device_list: DeviceList):
+    def _device_discovery_thread_function(self, ip_address, netmask, network, port: int, device_list: DeviceList):
         while self._running:
-            ip_address, netmask, network = get_network_info(interface)
 
             if ip_address and network:
-                self._logger.info(f"Identify NIC {interface} Ip {ip_address} Mask {netmask}")
                 ip_list = generate_ip_list(network)
                 self._logger.info(f"Start {len(ip_list)} discovery threads")
 
@@ -39,12 +37,12 @@ class DeviceDiscovery:
                 while len(list_discovery_threads) >= 1:
                     list_discovery_threads.pop().join()
             device_list.validate_all()
-            time.sleep(DISCOVERY_INTERVAL)
+            time.sleep(self._discovery_interval)
 
-    def start_device_discovery(self, interface_name: str, port: int, device_list: DeviceList):
+    def start_device_discovery(self, network_config, port: int, device_list: DeviceList):
         self._running = True
         self._main_thread = threading.Thread(target=self._device_discovery_thread_function,
-                                             args=(interface_name, port, device_list))
+                                             args=(*network_config, port, device_list))
         self._main_thread.start()
 
     def stop_device_discovery(self):
