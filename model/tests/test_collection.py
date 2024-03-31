@@ -1,12 +1,8 @@
 import logging
-import time
 from enum import Enum
 
-from Config import Config
 from Test import Test, TestStatus
 from results.Result import Result
-
-time.time()
 
 
 class TestCollectionStatus(Enum):
@@ -22,6 +18,15 @@ class TestCollectionStatus(Enum):
 class TestCollection:
 
     def __init__(self, identifier: int, test_instance: Test, logger: logging.Logger, iterations: int = 1):
+        """
+         Initialize TestCollection instance.
+
+         Args:
+             identifier (int): Identifier for the test collection.
+             test_instance (Test): Instance of the test to be executed.
+             logger (logging.Logger): Logger instance for logging messages.
+             iterations (int, optional): Number of iterations to run the test. Defaults to 1.
+         """
         self._identifier: int = identifier
         self._nr_iterations: int = iterations
         self._current_iteration: int = 0
@@ -29,12 +34,14 @@ class TestCollection:
         self._test_template: Test = test_instance
 
     def get_iteration(self) -> int:
+        """Returns the current iteration number."""
         return self._current_iteration
 
     def fetch_result(self) -> Result:
         pass
 
     def run_next(self):
+        """Runs the next iteration of the test."""
         if self._current_iteration < self._nr_iterations:
             self._logger.info(f'Initialize test iteration {self._current_iteration}')
             self._test_template.init()
@@ -48,6 +55,7 @@ class TestCollection:
         return self._test_template.get_test_status()
 
     def get_collection_status(self) -> TestCollectionStatus:
+        """Returns the status of the test collection."""
         if self._test_template.get_test_status() == TestStatus.STOPPED:
             if self._current_iteration == self._nr_iterations:
                 return TestCollectionStatus.COLLECTION_FINISHED
