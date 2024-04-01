@@ -1,8 +1,14 @@
+import asyncio
+import json
+import logging
 import socket
 import threading
 import time
 from typing import Optional
 
+import Logging
+from messaging_service_base import MessagingServiceBase
+from messaging_service_config import get_topic_str, Topic
 from model.devices.device_list import DeviceList
 from model.devices.device_template import DeviceTemplate, idn_to_device_object
 from controller.utils import get_network_info, generate_ip_list
@@ -13,17 +19,24 @@ RET_BUFFER_SIZE = 256
 
 
 class DeviceDiscovery:
-    def __init__(self, logger, discovery_interval: int):
+    def __init__(self, logger, discovery_interval: int, backend_interface: MessagingServiceBase, event_loop):
         self._running = False
         self._main_thread = None
         self._logger = logger
         self._discovery_interval = discovery_interval
+        self._backend_interface = backend_interface
+        self._event_loop = event_loop
 
-    def _device_discovery_thread_function(self, ip_address, netmask, network, port: int, device_list: DeviceList):
+    def _device_discovery_thread_function(self, ip_address, network, port: int, device_list: DeviceList):
         while self._running:
 
             if ip_address and network:
                 ip_list = generate_ip_list(network)
+
+                for device in device_list.return_device_dicts():
+                    if device['protocol'] == 'tcp_ip' and 'container' not in device['type']:
+                        ip_list.remove(device['port'].split(':')[0])
+
                 self._logger.info(f"Start {len(ip_list)} discovery threads")
 
                 list_discovery_threads = []
@@ -36,7 +49,6 @@ class DeviceDiscovery:
                 self._logger.info(f"Join device discovery threads")
                 while len(list_discovery_threads) >= 1:
                     list_discovery_threads.pop().join()
-            device_list.validate_all()
             time.sleep(self._discovery_interval)
 
     def start_device_discovery(self, network_config, port: int, device_list: DeviceList):
@@ -52,33 +64,35 @@ class DeviceDiscovery:
     def is_discovery_running(self):
         return self._running
 
-    def send_discover_msg(self, ip: str, port: int) -> Optional[DeviceTemplate]:
+    @staticmethod
+    def send_discover_msg(logger: logging.Logger, ip: str, port: int) -> Optional[DeviceTemplate]:
         try:
             with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
                 s.settimeout(DEFAULT_TIMEOUT_IN_S)
                 s.connect((ip, port))
                 s.sendall(IDENTIFICATION_MSG)
                 recv_msg = s.recv(RET_BUFFER_SIZE)
+
                 if len(recv_msg) > 0:
-                    self._logger.info(f'Parse device info {recv_msg} at {ip}:{port}')
+                    logger.info(f'Parse device info {recv_msg} at {ip}:{port}')
                     return idn_to_device_object(recv_msg=recv_msg.decode('utf-8'), ip=ip, port=port)
         except socket.timeout:
             # logging.info(f'No devices found at IP: {ip}')
             return None
         except Exception as e:
             if 'Connection refused' not in str(e):
-                self._logger.error(f'Error occurred {e}')
+                logger.error(f'Error occurred {e}')
             return None
 
-        self._logger.info(f'No devices found at IP: {ip}')
+        logger.info(f'No devices found at IP: {ip}')
         return None
 
     def _device_discovery_thread(self, ip: str, port: int, device_list: DeviceList):
-        device = self.send_discover_msg(ip, port)
+        device = DeviceDiscovery.send_discover_msg(self._logger, ip, port)
         if device is not None:
-            if device_list.exists(device):
-                self._logger.info(f"Update existing device {device}")
-                device_list.update(device)
-            else:
+            if not device_list.exists(device):
                 self._logger.info(f"Add new device {device}")
                 device_list.add(device)
+                coroutine = self._backend_interface.publish_topic(
+                    {'topic': get_topic_str(Topic.GET_DEVICES), 'data': json.dumps(device_list.return_device_dicts())})
+                asyncio.run_coroutine_threadsafe(coroutine, self._event_loop).result()
