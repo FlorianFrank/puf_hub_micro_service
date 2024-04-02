@@ -26,7 +26,8 @@ def create_device_template(app_config: dict, ip_address) -> DeviceList:
                        type=input_str_to_device_type(app_config['executor_type']),
                        protocol=input_str_to_protocol(app_config['protocol']),
                        port=ip_address,
-                       status=DeviceStatus.ONLINE)
+                       status=DeviceStatus.ONLINE,
+                       additional=[])
 
     device_list = DeviceList()
     device_list.add(d)
@@ -48,11 +49,12 @@ async def main(event_loop):
     device_list = create_device_template(app_config, ip)
 
     test_queue = TestQueue(logger)
-    scheduler = TestScheduler(test_queue, logger)
+    scheduler = TestScheduler(test_queue, logger, app_config['scheduler_time_interval'])
     container_device = device_list.get_first_element()
 
     callbackHandler = MessagingServiceCallbackHandler(logger, endpoint=container_device.port,
                                                       endpoint_name=container_device.name, test_scheduler=scheduler)
+    await callbackHandler.init_test_scheduler()
     messaging_interface = NATSMessagingService(device_list, event_loop, logger, callbackHandler)
 
     await messaging_interface.setup_interface(
