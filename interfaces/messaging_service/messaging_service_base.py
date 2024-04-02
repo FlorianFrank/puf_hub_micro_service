@@ -91,7 +91,7 @@ class MessagingServiceBase(ABC):
         pass
 
     @abstractmethod
-    def publish_topic(self, data: dict) -> ErrorMsg:
+    async def publish_topic(self, data: dict) -> ErrorMsg:
         """
         Publish topic data.
 
