@@ -4,11 +4,9 @@ import time
 from model.tests.test_queue import TestQueue
 from model.tests.test_collection import TestCollectionStatus
 
-SCHEDULER_TIME_INTERVAL_IN_S = 5
-
 
 class TestScheduler:
-    def __init__(self, test_queue: TestQueue, logger):
+    def __init__(self, test_queue: TestQueue, logger, scheduler_time_interval: int):
         """
         Initialize TestScheduler with a given TestQueue.
 
@@ -18,6 +16,7 @@ class TestScheduler:
         self._thread = None
         self._running = False
         self._logger = logger
+        self._scheduler_time_interval = scheduler_time_interval
 
     def get_test_queue(self) -> TestQueue:
         """
@@ -39,7 +38,7 @@ class TestScheduler:
                     or state == TestCollectionStatus.COLLECTION_FINISHED:
                 self._logger.info('Schedule new test')
                 self._test_queue.schedule_new_test()
-            time.sleep(SCHEDULER_TIME_INTERVAL_IN_S)
+            time.sleep(self._scheduler_time_interval)
 
     def run_test_scheduler(self):
         """
