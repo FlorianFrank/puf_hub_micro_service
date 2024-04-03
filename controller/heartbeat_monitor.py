@@ -19,6 +19,7 @@ class HeartbeatMonitor:
 
     def __init__(self, logger: logging.Logger, device_list: DeviceList, messaging_service: MessagingServiceBase,
                  event_loop, port: int, heartbeat_interval: int, send_continuously: bool = True):
+        self._thread = None
         self._device_list = device_list
         self._logger = logger
         self._port = port

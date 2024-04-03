@@ -1,14 +1,16 @@
 import ipaddress
 import socket
+from typing import Optional, List, Tuple
 
 import psutil
 
+from logging_handler import logger
 
-def get_network_info(interface_name):
+
+def get_network_info(interface_name) -> Tuple[Optional[str], Optional[str], Optional[ipaddress.IPv4Network]]:
     try:
         # Get all network interfaces
         all_interfaces = psutil.net_if_addrs()
-
         # Check if the specified interface exists
         if interface_name in all_interfaces:
             # Find the first IPv4 address and netmask associated with the specified interface
@@ -21,17 +23,22 @@ def get_network_info(interface_name):
             # If no IPv4 address is found, return None
             return None, None, None
         else:
-            print(f"Interface '{interface_name}' not found.")
-            return None, None, None
+            raise ValueError(f"Interface '{interface_name}' not found.")
     except Exception as e:
-        print(f"Error getting network information: {e}")
-        return None, None, None
+        raise RuntimeError(f"Error getting network information: {e}")
 
-def generate_ip_list(network):
+
+def generate_ip_list_from_network(network: ipaddress.IPv4Network) -> Optional[List[str]]:
+    """
+    Generate a list of IPv4 addresses from the given IPv4 network.
+
+    :param network: IPv4Network object representing the network range.
+    :return: List of IPv4 addresses in the network range, or None if an error occurs.
+    """
     try:
-        # Generate a list of all IP addresses in the network range
-        ip_list = [str(ip) for ip in network.hosts()]
-        return ip_list
+        # Generate a list of all IPv4 addresses in the network range
+        ipv4_list = [str(ip) for ip in network.hosts()]
+        return ipv4_list
     except Exception as e:
-        print(f"Error generating IP address list: {e}")
+        logger.error(f"Error generating IPv4 address list: {e}")
         return None

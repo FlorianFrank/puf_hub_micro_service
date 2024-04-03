@@ -8,12 +8,14 @@ from model.tests.test_collection import TestCollectionStatus
 class TestScheduler:
     def __init__(self, test_queue: TestQueue, logger, scheduler_time_interval: int):
         """
-        Initialize TestScheduler with a given TestQueue.
+        Initializes TestScheduler with the provided TestQueue.
 
-        :param test_queue: TestQueue instance.
+        :param test_queue: Instance of TestQueue.
+        :param logger: Logger instance for logging messages.
+        :param scheduler_time_interval: Time interval (in seconds) for the scheduler.
         """
         self._test_queue = test_queue
-        self._thread = None
+        self._scheduler_thread = None
         self._running = False
         self._logger = logger
         self._scheduler_time_interval = scheduler_time_interval
@@ -33,7 +35,7 @@ class TestScheduler:
         while self._running:
             identifier, state, iteration = self._test_queue.get_test_state()
             self._logger.info(
-                f'Retrieve state of running test (id: {identifier}, state: {state}, iteration: {iteration})')
+                f"Retrieving state of the running test (ID: {identifier}, State: {state}, Iteration: {iteration})")
             if state == TestCollectionStatus.ITERATION_FINISHED or state == TestCollectionStatus.TEST_IDLE \
                     or state == TestCollectionStatus.COLLECTION_FINISHED:
                 self._logger.info('Schedule new test')
@@ -45,16 +47,21 @@ class TestScheduler:
         Start the scheduler thread.
         return
         """
-        self._running = True
-        self._logger.info('Start Scheduler thread')
-        self._thread = threading.Thread(target=self._scheduler_thread_function)
-        self._thread.start()
+        if not self._running:
+            self._running = True
+            self._logger.info('Starting Scheduler thread')
+            self._scheduler_thread = threading.Thread(target=self._scheduler_thread_function)
+            self._scheduler_thread.start()
+        else:
+            self._logger.warning("Scheduler is already running")
 
     def stop_scheduler(self):
         """
         Stop the scheduler thread.
         """
-        self._running = False
-        if self._thread:
-            self._thread.join()
+        if self._running:
+            self._running = False
+            self._scheduler_thread.join()
             self._logger.info('Scheduler thread stopped')
+        else:
+            self._logger.warning("Scheduler is not running")
