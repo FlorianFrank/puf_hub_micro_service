@@ -11,7 +11,8 @@ class Topic(IntEnum):
 
 def get_topic_str(topic_identifier: Topic) -> str:
     """
-    Get the string representation of a Topic.
+    Get the string representation of a Topic, which is the lower-case enum, e.g. GET_DEVICE will
+    be turned into "get_device".
 
     :param topic_identifier: Topic enum value.
     :return: String representation of the Topic.
