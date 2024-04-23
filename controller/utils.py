@@ -1,5 +1,8 @@
 import ipaddress
+import re
 import socket
+import platform
+import uuid
 from typing import Optional, List, Tuple
 
 import psutil
@@ -42,3 +45,17 @@ def generate_ip_list_from_network(network: ipaddress.IPv4Network) -> Optional[Li
     except Exception as e:
         logger.error(f"Error generating IPv4 address list: {e}")
         return None
+
+
+def get_executor_info():
+    os_info = platform.uname()
+    virtual_memory = str(round(psutil.virtual_memory().total / (1024.0 ** 3))) + " GB"
+
+    return [{'key': 'Hostname', 'value': f'{socket.gethostname()}'},
+            {'key': 'Physical Address', 'value': ':'.join(re.findall('..', '%012x' % uuid.getnode()))},
+            {'key': 'System', 'value': f'{os_info.system}'},
+            {'key': 'Version', 'value': f'{os_info.version}'},
+            {'key': 'Machine', 'value': f'{os_info.machine}'},
+            {'key': 'Processor', 'value': f'{os_info.processor}'},
+            {'key': 'Virtual Memory', 'value': f'{virtual_memory}'}
+            ]
