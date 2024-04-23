@@ -1,6 +1,7 @@
 import logging
 from typing import Optional
 
+from Test import TestStatus
 from model.tests.test_collection import TestCollection, TestCollectionStatus
 
 
@@ -80,9 +81,20 @@ class TestQueue:
         """
         return [
             {'id': test_collection_instance.get_identifier(),
-             'status': str(test_collection_instance.get_status_of_current_test().name),
-             'iteration': test_collection_instance.get_current_iteration()} for
+             'status': test_collection_instance.get_status_of_current_test().name,
+             'queue': 'waiting',
+             'iteration': test_collection_instance.get_current_iteration(),
+             'progress': test_collection_instance.get_current_progress()
+             } for
             test_collection_instance in self._test_queue_waiting]
+
+    def get_running_tests_ids(self) -> list[{int, str, int}]:
+        return [{'id': self._running_test.get_identifier(),
+                 'queue': 'running',
+                 'status': self._running_test.get_status_of_current_test().name,
+                 'iteration': self._running_test.get_current_iteration(),
+                 'progress': self._running_test.get_current_progress()
+                 }] if self._running_test else []
 
     def get_finished_test_ids(self) -> list[{int, str, int}]:
         """
@@ -93,6 +105,8 @@ class TestQueue:
         """
         return [
             {'id': test_collection_instance.get_identifier(),
-             'status': str(test_collection_instance.get_status_of_current_test().name),
-             'iteration': test_collection_instance.get_current_iteration()} for
+             'status': test_collection_instance.get_status_of_current_test().name,
+             'queue': 'finished',
+             'iteration': test_collection_instance.get_current_iteration(),
+             'progress': test_collection_instance.get_current_progress()} for
             test_collection_instance in self._test_queue_done]

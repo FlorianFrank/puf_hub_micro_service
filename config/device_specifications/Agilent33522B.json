@@ -1,0 +1,13 @@
+{
+  "identifier": "Agilent Technologies,33522B",
+  "name": "Keysight 33500B Waveform Generator",
+  "Manufacturer": "Keysight Technologies",
+  "Serial Number": "MY59001001",
+  "Firmware Revision": "5.02-3.15-2.00-58-00",
+  "Type": "33522B Waveform Generator ",
+  "Supported Interfaces": "USB, Ethernet/LXI, GPIB",
+  "Nr. Channels": "2",
+  "Frequency Range": "up to 30 MHz",
+  "Max Sampling Rate": "250 MS/s",
+  "device_type": "SIGNAL_GENERATOR"
+}

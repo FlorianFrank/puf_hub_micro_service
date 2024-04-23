@@ -76,5 +76,8 @@ class TestCollection:
     def get_current_iteration(self) -> int:
         return self._current_iteration
 
+    def get_current_progress(self) -> int:
+        return self._test_template.get_progress()
+
     def get_identifier(self) -> int:
         return self._identifier

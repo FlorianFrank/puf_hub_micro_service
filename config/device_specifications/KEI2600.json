@@ -1,0 +1,10 @@
+{ 
+  "identifier": "Model 2636B",
+  "name": "Keithley 2636B SMU",
+  "Manufacturer": "Keithley Instruments",
+  "Serial Number": "4557137",
+  "Firmware Revision": "3.4.0",
+  "Type": "2636B SYSTEM SourceMeter",
+  "Supported Interfaces": "GPIB, RS-232,LAN/LXI, USB",
+  "device_type": "SMU"
+}

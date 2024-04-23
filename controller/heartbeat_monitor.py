@@ -46,7 +46,7 @@ class HeartbeatMonitor:
                         nr_updates += 1 if (self._device_list.update(new_device)) else 0
 
             time.sleep(self._heartbeat_interval)
-            self._device_list.validate_all()
+            self._device_list.validate_all_devices()
 
             if self._send_continuously or self._device_list.has_changed() or nr_updates > 0:
                 asyncio.run_coroutine_threadsafe(

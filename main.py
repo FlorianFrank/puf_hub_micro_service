@@ -1,11 +1,13 @@
 import asyncio
 import json
+from ipaddress import IPv4Network
 
 from commandline_handler import print_start_dialog, print_network_card_selection, print_app_config
 from config_handler import load_app_config
 from controller.device_discovery import DeviceDiscovery
 from controller.test_scheduler import TestScheduler
-from controller.utils import get_network_info
+from controller.utils import get_network_info, get_executor_info
+from device_config_loader import add_all_devices
 from heartbeat_monitor import HeartbeatMonitor
 from interfaces.messaging_service.nats_interface.nats_messaging_service import NATSMessagingService
 from logging_handler import logger
@@ -16,7 +18,10 @@ from model.devices.device_list import DeviceList
 from model.devices.device_template import DeviceTemplate, input_str_to_device_type, input_str_to_protocol
 from model.tests.test_queue import TestQueue
 from sample_test import SampleTest
+from test_categories.TransferChar import TransferCharTest
 from test_parser import TestParser
+
+DEV_CONFIG_FOLDER = './config/device_specifications'
 
 
 def create_device_template(app_config: dict, ip_address: str) -> DeviceList:
@@ -28,9 +33,9 @@ def create_device_template(app_config: dict, ip_address: str) -> DeviceList:
                        idn=app_config['executor_type'],
                        type=input_str_to_device_type(app_config['executor_type']),
                        protocol=input_str_to_protocol(app_config['protocol']),
-                       port=ip_address,
+                       port=f'{ip_address}:{app_config["discovery_port"]}',
                        status=DeviceStatus.ONLINE,
-                       additional=[])
+                       additional=get_executor_info())
 
     device_list = DeviceList()
     device_list.add(d)
@@ -43,26 +48,24 @@ def register_test_types() -> TestParser:
     """
     test_parser = TestParser(logger=logger)
     test_parser.register_test_type('Sample Test', SampleTest)
-    test_parser.register_test_type('Transfer Characteristic', SampleTest)
-    test_parser.register_test_type('Output Characteristic', SampleTest)
-    test_parser.register_test_type('Gate Current', SampleTest)
+    test_parser.register_test_type('Transfer Characteristic', TransferCharTest)
     return test_parser
 
 
 async def setup_messaging_interface(device_list: DeviceList, container_device: DeviceTemplate, test_parser,
-                                    scheduler) -> NATSMessagingService:
+                                    scheduler, broker_ip: str, broker_port: int) -> NATSMessagingService:
     """
     Set up the MessagingService and its required callback function. It further starts the test scheduler and
     registers the executor service at the test hub backend.
     """
     callback_handler = MessagingServiceCallbackHandler(logger, endpoint=container_device.port,
                                                        endpoint_name=container_device.name, test_scheduler=scheduler,
-                                                       test_parser=test_parser)
+                                                       test_parser=test_parser, event_loop=event_loop)
     await callback_handler.init_test_scheduler()
 
     messaging_interface = NATSMessagingService(device_list, event_loop, logger, callback_handler)
     await messaging_interface.setup_interface(
-        params={'endpoint': container_device.port, 'endpoint_name': container_device.name})
+        params={'endpoint': broker_ip + f':{broker_port}', 'endpoint_name': container_device.name})
     await messaging_interface.publish_topic(
         {'topic': get_topic_str(Topic.GET_DEVICES), 'data': json.dumps(device_list.return_device_dicts())})
     return messaging_interface
@@ -82,8 +85,8 @@ def setup_heartbeat_service(device_list: DeviceList, app_config: dict, messaging
     heartbeat_monitor.start()
 
 
-def setup_device_discovery(app_config: dict, messaging_interface: NATSMessagingService, device_list: DeviceList,
-                           ip: str, network: str):
+def setup_device_discovery(app_config: dict, messaging_interface: NATSMessagingService, ip: str, network: IPv4Network,
+                           device_list: DeviceList):
     """
     Initiates a discovery service in a separate thread, designed to operate exclusively within a local network environment.
     """
@@ -113,17 +116,20 @@ async def main(event_loop):
 
     # Create a device template for this container and initiate the whole test queue
     device_list = create_device_template(app_config, ip)
+    add_all_devices(device_list=device_list, folder=DEV_CONFIG_FOLDER)
+
     container_device = device_list.get_first_element()
 
     # Setup callback handler and generic test interface. Register current service at the backend
     messaging_interface = await setup_messaging_interface(device_list, container_device, test_parser,
-                                                          scheduler)
+                                                          scheduler, app_config['nats_broker_ip'],
+                                                          int(app_config['nats_broker_port']))
 
     # Start heartbeat service continuously requesting the availability of the device in the device list.
     setup_heartbeat_service(app_config=app_config, device_list=device_list, messaging_interface=messaging_interface)
 
     # Start device discovery in the local network
-    setup_device_discovery(app_config, messaging_interface, device_list, ip, network)
+    setup_device_discovery(app_config, messaging_interface, ip, network, device_list)
 
 
 if __name__ == '__main__':

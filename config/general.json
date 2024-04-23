@@ -8,5 +8,8 @@
   "discovery_interval": 20,
   "heartbeat_interval": 20,
   "heartbeat_publish_continuously": "false",
-  "enable_live_streaming": "true"
+  "enable_live_streaming": "true",
+
+  "nats_broker_ip": "localhost",
+  "nats_broker_port": 4222
 }

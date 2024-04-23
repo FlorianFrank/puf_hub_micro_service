@@ -104,7 +104,7 @@ class DeviceDiscovery:
         """
         device = DeviceDiscovery.send_discover_msg(self._logger, ip, port)
         if device is not None:
-            if not device_list.exists(device):
+            if not device_list.device_exists(device):
                 self._logger.info(f"Add new device {device}")
                 device_list.add(device)
                 coroutine = self._backend_interface.publish_topic(
