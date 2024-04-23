@@ -40,7 +40,8 @@ class HeartbeatMonitor:
                 if dev['protocol'] == 'tcp_ip':
                     self._logger.info(f"Send heartbeat to device {dev}")
                     ip = dev['port'].split(':')[0]
-                    new_device = DeviceDiscovery.send_discover_msg(logger=self._logger, ip=ip, port=self._port)
+                    new_device = DeviceDiscovery.send_discover_msg(logger=self._logger, ip=ip, port=self._port,
+                                                                   device_list=self._device_list)
 
                     if new_device is not None:
                         nr_updates += 1 if (self._device_list.update(new_device)) else 0
@@ -48,7 +49,7 @@ class HeartbeatMonitor:
             time.sleep(self._heartbeat_interval)
             self._device_list.validate_all_devices()
 
-            if self._send_continuously or self._device_list.has_changed() or nr_updates > 0:
+            if self._send_continuously or (self._device_list.has_changed() or nr_updates > 0):
                 asyncio.run_coroutine_threadsafe(
                     self._messaging_service.publish_topic(
                         {'topic': get_topic_str(Topic.GET_DEVICES),

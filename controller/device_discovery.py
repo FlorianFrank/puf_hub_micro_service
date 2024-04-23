@@ -4,13 +4,14 @@ import logging
 import socket
 import threading
 import time
+from ipaddress import IPv4Network
 from typing import Optional
 
 from controller.utils import generate_ip_list_from_network
 from messaging_service_base import MessagingServiceBase
 from messaging_service_config import get_topic_str, Topic
 from model.devices.device_list import DeviceList
-from model.devices.device_template import DeviceTemplate, idn_to_device_object
+from model.devices.device_template import DeviceTemplate
 
 DEFAULT_TIMEOUT_IN_S = 2
 IDENTIFICATION_MSG = b'*IDN?\n'
@@ -26,7 +27,8 @@ class DeviceDiscovery:
         self._backend_interface = backend_interface
         self._event_loop = event_loop
 
-    def _device_discovery_thread_function(self, ip_address: str, network: str, port: int, device_list: DeviceList):
+    def _device_discovery_thread_function(self, ip_address: str, network: IPv4Network, port: int,
+                                          device_list: DeviceList):
         """
              Function to perform device discovery on a separate thread.
              """
@@ -57,6 +59,7 @@ class DeviceDiscovery:
         """
         Start the device discovery process.
         """
+        self._logger.info("Start device discovery")
         self._running = True
         self._main_thread = threading.Thread(target=self._device_discovery_thread_function,
                                              args=(*network_config, port, device_list))
@@ -73,7 +76,8 @@ class DeviceDiscovery:
         return self._running
 
     @staticmethod
-    def send_discover_msg(logger: logging.Logger, ip: str, port: int) -> Optional[DeviceTemplate]:
+    def send_discover_msg(logger: logging.Logger, ip: str, port: int, device_list: DeviceList) \
+            -> Optional[DeviceTemplate]:
         """
         Send discovery message to a device and parse the response.
         """
@@ -86,9 +90,9 @@ class DeviceDiscovery:
 
                 if len(recv_msg) > 0:
                     logger.info(f'Parse device info {recv_msg} at {ip}:{port}')
-                    return idn_to_device_object(recv_msg=recv_msg.decode('utf-8'), ip=ip, port=port)
+                    return device_list.idn_to_device_object(recv_msg=recv_msg.decode('utf-8'), ip=ip, port=port)
         except socket.timeout:
-            # logging.info(f'No devices found at IP: {ip}')
+            #logging.info(f'No devices found at IP: {ip}')
             return None
         except Exception as e:
             if 'Connection refused' not in str(e):
@@ -102,7 +106,7 @@ class DeviceDiscovery:
         """
         Thread function for individual device discovery.
         """
-        device = DeviceDiscovery.send_discover_msg(self._logger, ip, port)
+        device = DeviceDiscovery.send_discover_msg(self._logger, ip, port, device_list)
         if device is not None:
             if not device_list.device_exists(device):
                 self._logger.info(f"Add new device {device}")
