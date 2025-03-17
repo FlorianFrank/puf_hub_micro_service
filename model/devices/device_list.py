@@ -1,8 +1,9 @@
 import threading
 from enum import Enum
-from typing import Optional, List, Dict, Any
+from typing import Optional, List, Dict, Any, Tuple
 
-from model.devices.device_definitions import DeviceStatus, DeviceType
+from generic_test_framework.py_instrument_control_lib.device_base.Device import Device
+from model.devices.device_definitions import DeviceStatus, DeviceType, DeviceProtocol
 from model.devices.device_template import DeviceTemplate
 
 
@@ -20,6 +21,7 @@ class DeviceList:
         self._devices: List[Dict[str, Any]] = []
         self._lock = threading.Lock()
         self._has_changed = True
+        self._device_template_list: List[Tuple[str, str, DeviceType, Device, List[dict]]] = []
 
     def get_first_element(self) -> DeviceTemplate:
         """
@@ -80,7 +82,7 @@ class DeviceList:
         Returns:
             bool: True if the device exists, False otherwise.
         """
-        return any(d['dev'].idn.strip() == device.idn.strip() and d['dev'].port.strip() == device.port.strip()
+        return any(d['dev'].idn.strip() == device.idn.strip() or d['dev'].port.strip() == device.port.strip()
                    for d in self._devices)
 
     def validate_all_devices(self) -> None:
@@ -136,3 +138,15 @@ class DeviceList:
             bool: True if the device list has changed, False otherwise.
         """
         return self._has_changed
+
+    def register_device_template(self, identifier: str, name: str, device_type: DeviceType,
+                                 device_instance: Device, additional: Optional[List[dict]]) -> None:
+        self._device_template_list.append((identifier, name, device_type, device_instance, additional))
+
+    def idn_to_device_object(self, recv_msg: str, ip: str, port: int) -> Optional[DeviceTemplate]:
+        filtered_iter = iter(filter(lambda dev_tuple: dev_tuple[0] in recv_msg, self._device_template_list))
+        detected_device_tuple = next(filtered_iter, None)
+        if detected_device_tuple:
+            return DeviceTemplate(name=detected_device_tuple[1], idn=recv_msg.replace('\n', ''),
+                                  port=f'{ip}:{port}', type=detected_device_tuple[2], protocol=DeviceProtocol.TCP_IP,
+                                  status=DeviceStatus.ONLINE, additional=detected_device_tuple[4])
